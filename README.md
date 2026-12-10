@@ -1,4 +1,4 @@
-# ordre-web-next – white-label abonnementsbutik
+# White-label Subscription Platform
 
 **Formål:** At vise full-stack og white-label i praksis: ét Next.js-image, der kører som to forskellige avisbrands og gemmer ordrer i Postgres. Det eneste, der adskiller brandsene, er konfigurationen. Brandsene er fiktive.
 
