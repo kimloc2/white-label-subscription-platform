@@ -1,21 +1,21 @@
-// Henter de globale styles (Tailwind og brand-farver)
+// Global styles (Tailwind and brand colours)
 import "./globals.css";
-// Komponenten, der deler brandet med alle sider
+// Component that shares the active brand with every page
 import { BrandProvider } from "@/components/BrandProvider";
-// Toppen af siden
+// Page header
 import { Header } from "@/components/Header";
 
-// Læs miljøvariabler ved hver forespørgsel, så samme Docker-image kan køre som forskellige brands
+// Read environment variables on every request, so the same Docker image can run as different brands
 export const dynamic = "force-dynamic";
 
-// Titel i browserfanen
-export const metadata = { title: "Abonnement – white-label demo" };
+// Title in the browser tab
+export const metadata = { title: "White-label Subscription Platform" };
 
-// Rammen om alle sider
+// The frame around every page
 export default function RootLayout(props: { children: React.ReactNode }) {
-  // Brandet kommer fra miljøvariablen BRAND (sat af Docker eller Kubernetes ConfigMap)
+  // The brand comes from the BRAND environment variable (set by Docker or a Kubernetes ConfigMap)
   const defaultBrand = process.env.BRAND || "nordposten";
-  // Bygger HTML-siden
+  // Build the HTML page
   return (
     <html lang="da">
       <body>

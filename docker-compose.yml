@@ -1,22 +1,22 @@
-# To brands fra SAMME image + Postgres + Mailpit (test-indbakke)
-# Mail-indstillinger kan overskrives i en .env-fil (se .env.example). Uden .env bruges Mailpit
+# Two brands from the SAME image + Postgres + Mailpit (test inbox)
+# Mail settings can be overridden in a .env file (see .env.example). Without .env, Mailpit is used
 services:
-  # Databasen
+  # The database
   db:
-    # Officielt, lille Postgres-image
+    # Official, small Postgres image
     image: postgres:16-alpine
     environment:
-      # Brugernavn, adgangskode og databasenavn (kun til demo, brug en hemmelighed i produktion)
+      # Username, password and database name (demo only, use a secret manager in production)
       POSTGRES_USER: ordre
       POSTGRES_PASSWORD: ordre123
       POSTGRES_DB: ordre
     volumes:
-      # Gemmer data i et Docker-volume, så ordrer overlever genstart
+      # Store data in a Docker volume so orders survive a restart
       - pgdata:/var/lib/postgresql/data
     ports:
-      # Åbner databasen på din pc, så du kan kigge med pgAdmin eller DBeaver
+      # Expose the database on your machine, so you can inspect it with pgAdmin or DBeaver
       - "5432:5432"
-    # Docker tjekker hvert 5. sekund, om databasen er klar
+    # Docker checks every 5 seconds whether the database is ready
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ordre -d ordre"]
       interval: 5s
@@ -24,42 +24,42 @@ services:
       retries: 10
     restart: unless-stopped
 
-  # Mailpit: fanger alle mails, så du kan se dem på http://localhost:8025
+  # Mailpit: catches all e-mails so you can see them at http://localhost:8025
   mailpit:
     image: axllent/mailpit:latest
     ports:
-      # Webside med indbakken
+      # Web page with the inbox
       - "8025:8025"
     restart: unless-stopped
 
-  # Nordposten på http://localhost:3001
+  # Nordposten at http://localhost:3001
   nordposten:
-    # Bygger imaget fra Dockerfile i denne mappe
+    # Build the image from the Dockerfile in this folder
     build: .
     image: ordre-web-next:1.2.0
     environment:
-      # Vælger brandet
+      # Select the brand
       BRAND: nordposten
-      # Adressen til databasen. "db" er navnet på databasetjenesten ovenfor
+      # Database address. "db" is the name of the database service above
       DATABASE_URL: postgres://ordre:ordre123@db:5432/ordre
-      # Mailserver. Standard er Mailpit. Værdierne fra .env vinder, hvis filen findes
+      # Mail server. Defaults to Mailpit. Values from .env win if the file exists
       SMTP_HOST: ${SMTP_HOST:-mailpit}
       SMTP_PORT: ${SMTP_PORT:-1025}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       MAIL_FROM: ${MAIL_FROM:-kundeservice@demo.local}
     ports:
-      # Port på din pc : port i containeren
+      # Port on your machine : port in the container
       - "3001:3000"
-    # Starter først, når databasen svarer
+    # Start only when the database answers
     depends_on:
       db:
         condition: service_healthy
     restart: unless-stopped
 
-  # BYPULS på http://localhost:3002
+  # BYPULS at http://localhost:3002
   bypuls:
-    # Samme Dockerfile og samme image-navn. Docker genbruger cachen, så det går hurtigt
+    # Same Dockerfile and same image name. Docker reuses the cache, so it is fast
     build: .
     image: ordre-web-next:1.2.0
     environment:
@@ -77,6 +77,6 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
-# Navngivet volume til databasens filer
+# Named volume for the database files
 volumes:
   pgdata:

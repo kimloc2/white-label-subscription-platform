@@ -1,25 +1,25 @@
-// En beskrivelse af, hvad et brand skal indeholde
+// Describes what a brand must contain
 export type Brand = {
-  // Kort id, der bruges i URL, cookie og Kubernetes-konfiguration
+  // Short id used in URLs, configuration and Kubernetes
   id: string;
-  // Navnet, som brugeren ser
+  // Name shown to the user
   name: string;
-  // Kort salgstekst under logoet
+  // Short tagline under the logo
   tagline: string;
-  // Hovedfarve (header og overskrifter)
+  // Primary colour (header and headings)
   primary: string;
-  // Accentfarve (knapper)
+  // Accent colour (buttons)
   accent: string;
-  // Baggrundsfarve for siden
+  // Page background colour
   background: string;
-  // Skrifttype
+  // Font family
   font: string;
 };
 
-// Alle brands samlet ét sted. Et nyt brand = én ny blok her, ingen ny kode andre steder
+// All brands in one place. A new brand = one new block here, no new code anywhere else
 export const brands: Brand[] = [
   {
-    // Seriøs morgenavis: mørkeblå og klassisk skrift
+    // Serious morning newspaper: dark blue and a classic serif font
     id: "nordposten",
     name: "Nordposten",
     tagline: "Grundig journalistik hver morgen",
@@ -29,7 +29,7 @@ export const brands: Brand[] = [
     font: "Georgia, 'Times New Roman', serif",
   },
   {
-    // Hurtigt tabloid-brand: rød og gul med fed, moderne skrift
+    // Fast tabloid brand: red and yellow with a bold, modern font
     id: "bypuls",
     name: "BYPULS",
     tagline: "Nyhederne, mens de sker",
@@ -40,20 +40,20 @@ export const brands: Brand[] = [
   },
 ];
 
-// Finder et brand ud fra id. Findes det ikke, bruges det første brand som sikker standard
+// Find a brand by id. If it does not exist, fall back to the first brand as a safe default
 export function findBrand(id: string | undefined): Brand {
-  // Leder efter et brand med det id
+  // Look for a brand with that id
   const found = brands.find((b) => b.id === id);
-  // Returnerer fundet brand, ellers standard-brandet
+  // Return the brand found, otherwise the default brand
   return found ? found : brands[0];
 }
 
-// Abonnementer, som alle brands sælger (priser i kr. pr. måned)
+// Subscription plans sold by every brand (prices in DKK per month)
 export const plans = [
-  // Billigste: kun digital adgang
+  // Cheapest: digital access only
   { id: "digital", name: "Digital", price: 99, features: ["Alle artikler online", "App på mobil og tablet"] },
-  // Mellem: digital plus weekendavis
+  // Middle: digital plus the weekend paper
   { id: "weekend", name: "Digital + Weekend", price: 149, features: ["Alt i Digital", "Avis lørdag og søndag"] },
-  // Dyreste: alt inkluderet
+  // Most expensive: everything included
   { id: "alt", name: "Alt inklusive", price: 249, features: ["Alt i Weekend", "Daglig avis", "Del med 3 i husstanden"] },
 ];

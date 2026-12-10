@@ -1,67 +1,67 @@
-// Henter abonnementer og brand-opslag
+// Plans and brand lookup
 import { plans, findBrand } from "@/lib/brands";
-// Henter funktionerne til at gemme og finde ordrer i Postgres
+// Functions to save and find orders in Postgres
 import { saveOrder, findOrders } from "@/lib/store";
-// Henter funktionen, der sender kvitteringsmailen
+// Function that sends the receipt e-mail
 import { sendReceipt } from "@/lib/mail";
 
-// POST /api/orders: opretter en ordre, simulerer betalingen og sender kvittering
+// POST /api/orders: creates an order, simulates the payment and sends a receipt
 export async function POST(request: Request) {
-  // Læser JSON fra browseren
+  // Read the JSON from the browser
   const body = await request.json();
-  // Finder det valgte abonnement
+  // Find the selected plan
   const plan = plans.find((p) => p.id === body.planId);
-  // Afviser ugyldigt abonnement eller manglende e-mail med 400 Bad Request
+  // Reject an unknown plan or a missing e-mail with 400 Bad Request
   if (!plan || !body.email || !String(body.email).includes("@")) {
-    // Fortæller frontend, hvad der er galt
+    // Tell the frontend what is wrong (Danish, because it is shown to the customer)
     return Response.json({ error: "Vælg et abonnement og skriv en gyldig e-mail" }, { status: 400 });
   }
-  // Simulerer betaling: 80 % lykkes, 20 % afvises (samme regel som payment-service i Kafka-lab)
+  // Simulate payment: 80 % succeed, 20 % are declined (same rule as the payment-service in Kafka-lab)
   const paid = Math.random() < 0.8;
-  // Bygger ordren
+  // Build the order
   const order = {
-    // Ordrenummer: tidspunkt + 3 tilfældige tegn, så to ordrer i samme millisekund ikke får samme nummer
+    // Order number: timestamp + 3 random characters, so two orders in the same millisecond never collide
     id: "ORD-" + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(),
-    // Sikrer, at brandet findes
+    // Make sure the brand exists
     brand: findBrand(body.brand).id,
-    // Det valgte abonnement
+    // The selected plan
     planId: plan.id,
-    // Kundens e-mail i små bogstaver
+    // Customer e-mail in lower case
     email: String(body.email).toLowerCase(),
-    // Resultatet af betalingen
+    // Result of the payment
     status: paid ? ("BETALT" as const) : ("AFVIST" as const),
-    // Tidspunkt i ISO-format
+    // Timestamp in ISO format
     createdAt: new Date().toISOString(),
   };
-  // Prøver at gemme ordren i databasen
+  // Try to save the order in the database
   try {
     await saveOrder(order);
   } catch (error) {
-    // Databasen svarer ikke: log fejlen og sig det ærligt til brugeren med 503
-    console.error("Kunne ikke gemme ordre", error);
+    // Database not responding: log the error and tell the user honestly with 503
+    console.error("Could not save order", error);
     return Response.json({ error: "Vi kan ikke gemme ordrer lige nu. Prøv igen om lidt." }, { status: 503 });
   }
-  // Kvittering sendes kun ved betalt ordre. Fejler mailen, er ordren stadig gemt
+  // Only send a receipt for paid orders. If the e-mail fails, the order is still saved
   const mailSent = paid ? await sendReceipt(order) : false;
-  // 201 Created ved succes, 402 Payment Required ved afvist betaling. mailSent fortæller, om mailen gik
+  // 201 Created on success, 402 Payment Required when declined. mailSent tells whether the e-mail went out
   return Response.json({ ...order, mailSent: mailSent }, { status: paid ? 201 : 402 });
 }
 
-// GET /api/orders?email=...&brand=...: henter kundens ordrer til "Min side"
+// GET /api/orders?email=...&brand=...: returns the customer's orders for "Min side"
 export async function GET(request: Request) {
-  // Læser parametrene fra URL'en
+  // Read the parameters from the URL
   const url = new URL(request.url);
-  // E-mail i små bogstaver
+  // E-mail in lower case
   const email = (url.searchParams.get("email") || "").toLowerCase();
-  // Brandets id
+  // Brand id
   const brand = findBrand(url.searchParams.get("brand") || undefined).id;
-  // Prøver at hente ordrerne
+  // Try to fetch the orders
   try {
-    // Sender kundens ordrer tilbage
+    // Send the customer's orders back
     return Response.json(await findOrders(email, brand));
   } catch (error) {
-    // Databasen svarer ikke: 503 i stedet for at appen går ned
-    console.error("Kunne ikke hente ordrer", error);
+    // Database not responding: 503 instead of crashing the app
+    console.error("Could not fetch orders", error);
     return Response.json({ error: "Vi kan ikke hente dine ordrer lige nu." }, { status: 503 });
   }
 }

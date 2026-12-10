@@ -1,40 +1,40 @@
-# ---- Trin 1: installér pakker ----
-# Starter fra et lille officielt Node-image
+# ---- Stage 1: install packages ----
+# Start from a small official Node image
 FROM node:22-alpine AS deps
-# Arbejdsmappe inde i containeren
+# Working directory inside the container
 WORKDIR /app
-# Kopierer kun pakkelisterne, så Docker kan genbruge laget, når koden ændres
+# Copy only the package files, so Docker can reuse this layer when only the code changes
 COPY package.json package-lock.json* ./
-# Installerer præcis de versioner, der står i låsefilen
+# Install exactly the versions in the lock file
 RUN npm ci
 
-# ---- Trin 2: byg appen ----
+# ---- Stage 2: build the app ----
 FROM node:22-alpine AS build
 WORKDIR /app
-# Henter de installerede pakker fra trin 1
+# Take the installed packages from stage 1
 COPY --from=deps /app/node_modules ./node_modules
-# Kopierer kildekoden
+# Copy the source code
 COPY . .
-# Bygger en produktionsversion (output: standalone)
+# Build a production version (output: standalone)
 RUN npm run build
 
-# ---- Trin 3: kør appen (lille og sikkert image) ----
+# ---- Stage 3: run the app (small and secure image) ----
 FROM node:22-alpine AS run
 WORKDIR /app
-# Kører i produktionstilstand
+# Run in production mode
 ENV NODE_ENV=production
-# Lytter på alle netværkskort, så Docker og Kubernetes kan nå appen
+# Listen on all network interfaces so Docker and Kubernetes can reach the app
 ENV HOSTNAME=0.0.0.0
-# Port, som appen lytter på
+# Port the app listens on
 ENV PORT=3000
-# Standard-brand. Overskrives af Docker Compose eller Kubernetes ConfigMap
+# Default brand. Overridden by Docker Compose or a Kubernetes ConfigMap
 ENV BRAND=nordposten
-# Kopierer kun den færdige server og de statiske filer, ikke kildekode og dev-pakker
+# Copy only the built server and static files, not the source code or dev packages
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
-# Kører som almindelig bruger, ikke root (sikkerhed)
+# Run as a normal user, not root (security)
 USER node
-# Fortæller, hvilken port containeren bruger
+# Document which port the container uses
 EXPOSE 3000
-# Starter serveren
+# Start the server
 CMD ["node", "server.js"]

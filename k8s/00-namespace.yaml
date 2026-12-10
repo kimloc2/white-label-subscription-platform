@@ -1,4 +1,4 @@
-# Egen "mappe" i Kubernetes, så demoen er adskilt fra alt andet
+# Own namespace in Kubernetes, so the demo is separated from everything else
 apiVersion: v1
 kind: Namespace
 metadata:

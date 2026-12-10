@@ -1,4 +1,4 @@
-# Secret: adgangsoplysninger til databasen, holdt uden for koden og imaget
+# Secret: database credentials, kept outside the code and the image
 apiVersion: v1
 kind: Secret
 metadata:
@@ -6,14 +6,14 @@ metadata:
   namespace: ordre-web
 type: Opaque
 stringData:
-  # Brugernavn og adgangskode (kun til demo)
+  # Username and password (demo only)
   POSTGRES_USER: ordre
   POSTGRES_PASSWORD: ordre123
   POSTGRES_DB: ordre
-  # Den fulde adresse, som appen bruger. "postgres" er navnet på Service nedenfor
+  # Full address used by the app. "postgres" is the name of the Service below
   DATABASE_URL: postgres://ordre:ordre123@postgres:5432/ordre
 ---
-# StatefulSet: til programmer med data. Poden beholder sit navn og sin disk ved genstart
+# StatefulSet: for workloads with data. The pod keeps its name and its disk across restarts
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -21,7 +21,7 @@ metadata:
   namespace: ordre-web
 spec:
   serviceName: postgres
-  # Én database-pod er nok til demoen
+  # One database pod is enough for the demo
   replicas: 1
   selector:
     matchLabels: { app: postgres }
@@ -34,14 +34,14 @@ spec:
           image: postgres:16-alpine
           ports:
             - containerPort: 5432
-          # Henter brugernavn, adgangskode og databasenavn fra Secret
+          # Load username, password and database name from the Secret
           envFrom:
             - secretRef: { name: postgres-secret }
           env:
-            # Postgres skal have en undermappe på disken
+            # Postgres needs a sub-folder on the disk
             - name: PGDATA
               value: /var/lib/postgresql/data/pgdata
-          # Klar, når Postgres svarer på forbindelser
+          # Ready when Postgres accepts connections
           readinessProbe:
             exec:
               command: ["pg_isready", "-U", "ordre", "-d", "ordre"]
@@ -50,11 +50,11 @@ spec:
           resources:
             requests: { cpu: 100m, memory: 256Mi }
             limits: { cpu: 500m, memory: 512Mi }
-          # Disken monteres her
+          # The disk is mounted here
           volumeMounts:
             - name: data
               mountPath: /var/lib/postgresql/data
-  # Kubernetes laver automatisk en disk (1 GB) til poden, som overlever genstart
+  # Kubernetes automatically creates a 1 GB disk for the pod that survives restarts
   volumeClaimTemplates:
     - metadata:
         name: data
@@ -64,7 +64,7 @@ spec:
           requests:
             storage: 1Gi
 ---
-# Service: fast navn "postgres", som appen bruger til at finde databasen
+# Service: fixed name "postgres" that the app uses to find the database
 apiVersion: v1
 kind: Service
 metadata:

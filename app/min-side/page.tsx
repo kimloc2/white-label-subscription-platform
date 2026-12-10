@@ -1,51 +1,51 @@
-// Kører i browseren, fordi siden har en formular
+// Runs in the browser because the page has a form
 "use client";
 
-// React-funktion til tilstand
+// React hook for state
 import { useState } from "react";
-// Det aktive brand
+// The active brand
 import { useBrand } from "@/components/BrandProvider";
 
-// En ordre, som API'et sender
+// An order as returned by the API
 type Order = { id: string; planId: string; status: string; createdAt: string };
 
-// Selvbetjening: kunden slår sine ordrer op med sin e-mail
+// Self-service ("Min side" = My page): the customer looks up their orders by e-mail
 export default function MinSide() {
-  // Det aktive brand
+  // The active brand
   const { brand } = useBrand();
-  // E-mail, som kunden skriver
+  // E-mail typed by the customer
   const [email, setEmail] = useState("");
-  // Kundens ordrer, eller null før første søgning
+  // The customer's orders, or null before the first search
   const [orders, setOrders] = useState<Order[] | null>(null);
-  // Fejlbesked, hvis databasen ikke svarer
+  // Error message if the database does not respond
   const [error, setError] = useState("");
 
-  // Henter ordrerne fra GET /api/orders
+  // Load the orders from GET /api/orders
   async function search() {
-    // Bygger URL'en med e-mail og brand
+    // Build the URL with e-mail and brand
     const url = "/api/orders?email=" + encodeURIComponent(email) + "&brand=" + brand.id;
-    // Kalder API'et
+    // Call the API
     const response = await fetch(url);
-    // Læser svaret
+    // Read the response
     const data = await response.json();
-    // Fejl fra serveren: vis beskeden i stedet for listen
+    // Server error: show the message instead of the list
     if (!response.ok) {
       setOrders(null);
       setError(data.error);
       return;
     }
-    // Succes: nulstil fejl og vis ordrerne
+    // Success: clear the error and show the orders
     setError("");
     setOrders(data);
   }
 
-  // Tegner siden
+  // Render the page
   return (
     <section className="mx-auto max-w-2xl">
       <h1 className="text-4xl font-bold text-brand">Min side</h1>
       <p className="mt-2 text-neutral-600">Se dine abonnementer hos {brand.name}.</p>
 
-      {/* Søgefelt */}
+      {/* Search field */}
       <div className="mt-6 flex gap-3">
         <input
           type="email"
@@ -57,13 +57,13 @@ export default function MinSide() {
         <button onClick={search} className="rounded-full bg-accent px-6 py-3 text-white">Vis</button>
       </div>
 
-      {/* Fejlbesked fra serveren */}
+      {/* Error message from the server */}
       {error && <p className="mt-6 text-red-600">{error}</p>}
 
-      {/* Ingen ordrer fundet */}
+      {/* No orders found */}
       {orders && orders.length === 0 && <p className="mt-6">Ingen ordrer fundet.</p>}
 
-      {/* Liste over ordrer */}
+      {/* List of orders */}
       <ul className="mt-6 space-y-3">
         {orders && orders.map((o) => (
           <li key={o.id} className="flex justify-between rounded-2xl bg-white p-4 shadow">

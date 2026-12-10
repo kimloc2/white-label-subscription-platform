@@ -1,4 +1,4 @@
-# ConfigMap: her vælges BYPULS-brandet. Det er den ENESTE forskel fra Nordposten
+# ConfigMap: this selects the BYPULS brand. It is the ONLY difference from Nordposten
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -6,11 +6,11 @@ metadata:
   namespace: ordre-web
 data:
   BRAND: bypuls
-  # Kvitteringsmails sendes til Mailpit inde i clusteren
+  # Receipt e-mails are sent to Mailpit inside the cluster
   SMTP_HOST: mailpit
   SMTP_PORT: "1025"
 ---
-# Deployment: 2 kopier af samme image, men med BYPULS-konfiguration
+# Deployment: 2 copies of the same image, but with the BYPULS configuration
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -37,7 +37,7 @@ spec:
           envFrom:
             - configMapRef: { name: bypuls-config }
           env:
-            # Samme database som Nordposten. Ordrerne adskilles med kolonnen "brand"
+            # Same database as Nordposten. Orders are separated by the "brand" column
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef: { name: postgres-secret, key: DATABASE_URL }
@@ -56,7 +56,7 @@ spec:
             runAsNonRoot: true
             allowPrivilegeEscalation: false
 ---
-# Service: åbn http://localhost:30002 i browseren
+# Service: open http://localhost:30002 in the browser
 apiVersion: v1
 kind: Service
 metadata:

@@ -1,34 +1,34 @@
-// Kører i browseren, fordi knapperne skifter brand
+// Runs in the browser because the buttons switch brand
 "use client";
 
-// Next.js-link til navigation uden genindlæsning
+// Next.js link for navigation without a full page reload
 import Link from "next/link";
-// Listen over alle brands
+// List of all brands
 import { brands } from "@/lib/brands";
-// Det aktive brand
+// The active brand
 import { useBrand } from "./BrandProvider";
 
-// Toppen af siden: logo, menu og brand-skifter
+// Top of the page: logo, menu and brand switcher
 export function Header() {
-  // Henter aktivt brand og funktionen til at skifte
+  // Get the active brand and the function to switch it
   const { brand, setBrandId } = useBrand();
-  // Tegner headeren i brandets hovedfarve
+  // Draw the header in the brand's primary colour
   return (
     <header className="bg-brand text-white">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-4">
-        {/* Logo og salgstekst */}
+        {/* Logo and tagline */}
         <Link href="/">
           <div className="text-3xl font-bold tracking-tight">{brand.name}</div>
           <div className="text-sm opacity-80">{brand.tagline}</div>
         </Link>
-        {/* Menu og brand-skifter */}
+        {/* Menu and brand switcher */}
         <nav className="flex items-center gap-4 text-sm">
-          {/* Link til køb */}
+          {/* Link to purchase */}
           <Link href="/" className="hover:underline">Køb</Link>
-          {/* Link til selvbetjening */}
+          {/* Link to self-service */}
           <Link href="/min-side" className="hover:underline">Min side</Link>
-          {/* White-label demo: én knap pr. brand */}
-          <div className="flex rounded-full bg-white/15 p-1" aria-label="Skift brand">
+          {/* White-label demo: one button per brand */}
+          <div className="flex rounded-full bg-white/15 p-1" aria-label="Switch brand">
             {brands.map((b) => (
               <button
                 key={b.id}

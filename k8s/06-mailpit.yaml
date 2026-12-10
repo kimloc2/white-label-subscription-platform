@@ -1,4 +1,4 @@
-# Mailpit: test-mailserver, der fanger alle kvitteringer
+# Mailpit: test mail server that catches all receipts
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -16,14 +16,14 @@ spec:
         - name: mailpit
           image: axllent/mailpit:latest
           ports:
-            # 1025 modtager mails, 8025 viser indbakken
+            # 1025 receives e-mails, 8025 shows the inbox
             - containerPort: 1025
             - containerPort: 8025
           resources:
             requests: { cpu: 20m, memory: 32Mi }
             limits: { cpu: 200m, memory: 128Mi }
 ---
-# Service: appen sender mails til "mailpit:1025". Indbakken ses på http://localhost:30025
+# Service: the app sends e-mails to "mailpit:1025". The inbox is at http://localhost:30025
 apiVersion: v1
 kind: Service
 metadata:

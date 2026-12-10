@@ -1,26 +1,26 @@
 # White-label Subscription Platform
 
-**Formål:** At vise full-stack og white-label i praksis: ét Next.js-image, der kører som to forskellige avisbrands og gemmer ordrer i Postgres. Det eneste, der adskiller brandsene, er konfigurationen. Brandsene er fiktive.
+**Purpose:** Show full-stack and white-label development in practice: one Next.js image that runs as two different newspaper brands, stores orders in Postgres and sends receipt e-mails. The only thing that separates the brands is configuration. The brands are fictional, and the user interface is in Danish because the target customers are Danish.
 
-## Hvad casen beviser
+## What this project demonstrates
 
-| Krav i jobopslaget | Det viser casen |
+| Capability | How it is shown |
 | --- | --- |
-| React / Next.js | Next.js (App Router), TypeScript og Tailwind |
+| React / Next.js | Next.js (App Router), TypeScript and Tailwind |
 | REST API | `/api/plans`, `/api/orders`, `/api/health` |
-| White-label | Ét image, to brands. Kun konfigurationen skifter |
-| Køb og selvbetjening | Køb → Betal → Kvittering → Min side |
-| Docker | Image i 3 trin, kører som ikke-root. Docker Compose starter alt med én kommando |
-| Kubernetes | Deployments med 2 pods, Services, ConfigMaps, Secret, StatefulSet til Postgres, probes, rolling update og autoskalering |
-| Postgres | Ordrer i `orders`-tabellen, data overlever genstart, beskyttet mod SQL-injection |
-| Kvitteringsmail | Sendes ved betalt ordre. Mailpit fanger mails lokalt, Gmail kan slås til via `.env` |
-| Fejlhåndtering | Mailserver nede → ordren gemmes alligevel. Database nede → HTTP 503 og en venlig besked. Appen går ikke ned og kommer selv tilbage. Afvist betaling → brugeren kan prøve igen uden at miste sit valg |
-| Event-baseret arkitektur (plus) | Næste skridt: ordren sendes som event til Kafka-lab |
+| White-label | One image, two brands. Only the configuration changes |
+| Purchase and self-service | Choose plan → Pay → Receipt → My page |
+| Docker | 3-stage image, runs as non-root. Docker Compose starts everything with one command |
+| Kubernetes | Deployments with 2 pods, Services, ConfigMaps, Secret, StatefulSet for Postgres, probes, rolling updates and autoscaling |
+| Postgres | Orders in the `orders` table, data survives restarts, protected against SQL injection |
+| Receipt e-mail | Sent for paid orders. Mailpit catches e-mails locally, Gmail can be enabled via `.env` |
+| Failure handling | Mail server down → the order is still saved. Database down → HTTP 503 and a friendly message, the app does not crash and recovers by itself. Payment declined → the user can retry without losing their choice |
+| Event-driven architecture | Next step: publish the order as an event to Kafka |
 
-## Arkitektur
+## Architecture
 
 ```
-                  Docker-image: ordre-web-next:1.2.0  (bygges én gang)
+                  Docker image: ordre-web-next:1.2.0  (built once)
                                    │
               ┌────────────────────┴────────────────────┐
      ConfigMap BRAND=nordposten               ConfigMap BRAND=bypuls
@@ -30,105 +30,107 @@
    Service :30001                           Service :30002
               │                                          │
               └──────────► Next.js (App Router) ◄────────┘
-                  Køb → Betal → Kvittering → Min side
+                  Choose plan → Pay → Receipt → My page
                                    │
                      REST API: /api/plans  /api/orders  /api/health
                                    │
-                     Betaling simuleret: 80 % BETALT, 20 % AFVIST
+                     Simulated payment: 80 % PAID, 20 % DECLINED
                                    │
-                  Postgres (StatefulSet + 1 GB disk)   Mailpit / Gmail (kvittering)
+                  Postgres (StatefulSet + 1 GB disk)   Mailpit / Gmail (receipt)
 ```
 
-## Datamodel (ER-diagram)
+## Data model (ER diagram)
 
 ```
 ┌────────────────────────────────────────┐
 │ orders                                 │
 ├────────────────────────────────────────┤
-│ PK id          TEXT                    │  fx ORD-MXHDP2RCHLI
+│ PK id          TEXT                    │  e.g. ORD-MXHDP2RCHLI
 │    brand       TEXT     NOT NULL       │  nordposten | bypuls
 │    plan_id     TEXT     NOT NULL       │  digital | weekend | alt
 │    email       TEXT     NOT NULL       │
 │    status      TEXT     NOT NULL       │  CHECK: BETALT | AFVIST
 │    created_at  TIMESTAMPTZ NOT NULL    │
 ├────────────────────────────────────────┤
-│ INDEX (email, brand)  → hurtig Min side│
+│ INDEX (email, brand)  → fast My page   │
 └────────────────────────────────────────┘
 ```
-Abonnementer og brands ligger i kode (`lib/brands.ts`), fordi de sjældent ændres. Tabellen oprettes automatisk ved første kald.
+Plans and brands live in code (`lib/brands.ts`) because they rarely change. The table is created automatically on the first request. Status values are Danish: `BETALT` = paid, `AFVIST` = declined.
 
-## Valg og begrundelser
+## Design decisions
 
-| Valg | Hvorfor |
+| Decision | Why |
 | --- | --- |
-| Brands i én fil (`lib/brands.ts`) | Et nyt brand kræver én ny blok og ingen ny kode. Det er kernen i white-label. |
-| Farver som CSS-variabler + Tailwind | Komponenterne skriver `bg-brand`. Hvilken farve det bliver, bestemmer brandet. |
-| Brand via miljøvariablen `BRAND` | Samme image kører som alle brands. Man bygger og tester én gang. |
-| Postgres frem for NoSQL | En ordre har faste felter og kræver sikre transaktioner. Det passer til en tabel. |
-| Én database, kolonnen `brand` | Simpelt til demo. I produktion kunne hvert brand få sin egen database. |
-| Parametre `$1, $2` i SQL | Beskytter mod SQL-injection. |
-| Advisory lock ved oprettelse af tabel | To pods, der starter samtidig, kan ikke støde sammen. |
-| HTTP 503, når databasen er nede | Brugeren får en ærlig besked, og appen går ikke ned. Testet: appen kommer selv tilbage, når databasen er oppe igen. |
-| Secret til databasens adgangskode | Adgangskoden står ikke i Deployment-filerne. |
-| `output: standalone` + Docker i 3 trin | Lille image uden kildekode og dev-pakker. Kører som bruger `node`, ikke root. |
-| 2 pods, rolling update, probes | Ingen nedetid ved opdatering. Kubernetes genstarter en pod, der ikke svarer. |
+| Brands in one file (`lib/brands.ts`) | A new brand needs one new block and no new code. This is the core of white-label. |
+| Colours as CSS variables + Tailwind | Components use `bg-brand`. The brand decides which colour that is. |
+| Brand selected by the `BRAND` environment variable | The same image runs as every brand. Build and test once. |
+| Postgres instead of NoSQL | An order has fixed fields and needs safe transactions. That fits a table. |
+| One database, `brand` column | Simple for the demo. In production each brand could get its own database. |
+| Parameters `$1, $2` in SQL | Protects against SQL injection. |
+| Advisory lock when creating the table | Two pods starting at the same time cannot collide. |
+| HTTP 503 when the database is down | The user gets an honest message and the app does not crash. Tested: the app recovers by itself when the database is back. |
+| Receipt failure does not fail the order | The payment is the important part. A missing e-mail is logged, the order is kept. |
+| Secret for the database password | The password is not in the Deployment files. |
+| `output: standalone` + 3-stage Docker build | Small image without source code or dev packages. Runs as user `node`, not root. |
+| 2 pods, rolling update, probes | No downtime during updates. Kubernetes restarts a pod that stops answering. |
 
-## Kendte begrænsninger (bevidst, det er en demo)
+## Known limitations (on purpose, this is a demo)
 
-- Adgangskoden `ordre123` står i klar tekst. I produktion bruges fx Azure Key Vault eller AWS Secrets Manager.
-- Én Postgres-pod uden backup. I produktion bruges en managed database (fx AWS RDS).
-- Betalingen er simuleret. **Næste skridt:** send ordren som event til Kafka-lab (order-service → payment-service).
+- **My page has no login.** Anyone who knows an e-mail can see its orders. Next step: send a login link by e-mail.
+- The database password `ordre123` is in plain text. In production it would come from a secret manager (e.g. Azure Key Vault or AWS Secrets Manager).
+- One Postgres pod without backup. In production a managed database would be used (e.g. AWS RDS).
+- The payment is simulated. Next step: publish the order as an event to Kafka (order-service → payment-service).
 
-## Kør med Docker Compose (anbefalet)
+## Run with Docker Compose (recommended)
 
 ```
 docker compose up --build
 ```
 - Nordposten: http://localhost:3001
 - BYPULS: http://localhost:3002
-- Postgres: localhost:5432 (bruger `ordre`, adgangskode `ordre123`)
-- Mail-indbakke (Mailpit): http://localhost:8025
+- Mail inbox (Mailpit): http://localhost:8025
+- Postgres: localhost:5432 (user `ordre`, password `ordre123`)
 
-**Rigtig mail til Gmail:** kopiér `.env.example` til `.env`, udfyld din Gmail-adresse og en app-adgangskode, og kør `docker compose up -d`.
+**Real e-mail via Gmail:** copy `.env.example` to `.env`, fill in your Gmail address and an app password, and run `docker compose up -d`.
 
-Ordrerne overlever `docker compose down` og `up`. Vil du slette dem, kør `docker compose down -v`.
+Orders survive `docker compose down` and `up`. To delete them, run `docker compose down -v`.
 
-## Kør i Kubernetes (Docker Desktop)
+## Run in Kubernetes (Docker Desktop)
 
-1. Slå Kubernetes til i Docker Desktop (Settings → Kubernetes).
-2. Byg imaget og læg demoen i clusteren:
+1. Enable Kubernetes in Docker Desktop (Settings → Kubernetes).
+2. Build the image and deploy the demo:
 ```
 docker build -t ordre-web-next:1.2.0 .
 kubectl apply -f k8s/00-namespace.yaml
 kubectl apply -f k8s/
 kubectl get pods -n ordre-web
 ```
-3. Åbn http://localhost:30001 (Nordposten), http://localhost:30002 (BYPULS) og http://localhost:30025 (mail-indbakke).
+3. Open http://localhost:30001 (Nordposten), http://localhost:30002 (BYPULS) and http://localhost:30025 (mail inbox).
 
-Ser du `ErrImagePull`, kan clusteren ikke se dit lokale image. Vælg så "kubeadm" som cluster-type i Docker Desktop.
-`30-hpa.yaml` (autoskalering) kræver metrics-server. Uden den gør filen ingen skade, men skalerer heller ikke.
+If you see `ErrImagePull`, the cluster cannot see your local image. Choose "kubeadm" as the cluster type in Docker Desktop.
+`30-hpa.yaml` (autoscaling) requires metrics-server. Without it, the file does no harm but does not scale either.
 
-## Flyt til en anden pc uden internet
+## Move to another machine without internet
 
 ```
 docker compose build
 docker save -o ordre-web-next.tar ordre-web-next:1.2.0 postgres:16-alpine axllent/mailpit:latest
 ```
-På den anden pc: `docker load -i ordre-web-next.tar` og derefter `docker compose up` (uden `--build`).
+On the other machine: `docker load -i ordre-web-next.tar`, then `docker compose up` (without `--build`).
 
-## Kør uden Docker
+## Run without Docker
 
 ```
 npm install
 npm run dev
 ```
-Uden `DATABASE_URL` gemmes ordrer i hukommelsen. Det er praktisk til hurtig udvikling.
+Without `DATABASE_URL`, orders are kept in memory. Handy for quick development.
 
 ## API
 
-| Metode | URL | Svar |
+| Method | URL | Response |
 | --- | --- | --- |
-| GET | `/api/plans` | Liste over abonnementer |
-| POST | `/api/orders` | `{ planId, email, brand }` → 201 BETALT, 402 AFVIST, 400 forkert input, 503 database nede |
-| GET | `/api/orders?email=&brand=` | Kundens ordrer til Min side |
-| GET | `/api/health` | Bruges af Kubernetes-probes |
+| GET | `/api/plans` | List of subscription plans |
+| POST | `/api/orders` | `{ planId, email, brand }` → 201 paid, 402 declined, 400 invalid input, 503 database down |
+| GET | `/api/orders?email=&brand=` | The customer's orders for My page |
+| GET | `/api/health` | Used by the Kubernetes probes |

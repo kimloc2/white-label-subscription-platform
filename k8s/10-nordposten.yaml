@@ -1,17 +1,17 @@
-# ConfigMap: konfiguration uden for koden. Her vælges brandet
+# ConfigMap: configuration outside the code. This is where the brand is selected
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: nordposten-config
   namespace: ordre-web
 data:
-  # Appen læser BRAND og viser Nordposten-designet
+  # The app reads BRAND and shows the Nordposten design
   BRAND: nordposten
-  # Kvitteringsmails sendes til Mailpit inde i clusteren
+  # Receipt e-mails are sent to Mailpit inside the cluster
   SMTP_HOST: mailpit
   SMTP_PORT: "1025"
 ---
-# Deployment: sørger for, at der altid kører 2 kopier (pods) af appen
+# Deployment: makes sure 2 copies (pods) of the app are always running
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -19,11 +19,11 @@ metadata:
   namespace: ordre-web
   labels: { app: nordposten }
 spec:
-  # 2 pods: hvis én dør, svarer den anden stadig. Ordrerne ligger i Postgres, så begge ser de samme
+  # 2 pods: if one dies, the other still answers. Orders live in Postgres, so both see the same data
   replicas: 2
   selector:
     matchLabels: { app: nordposten }
-  # Opdatering uden nedetid: start en ny pod, før en gammel stoppes
+  # Zero-downtime updates: start a new pod before an old one is stopped
   strategy:
     type: RollingUpdate
     rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
@@ -33,47 +33,47 @@ spec:
     spec:
       containers:
         - name: web
-          # Samme image som BYPULS. Kun ConfigMap er forskellig
+          # Same image as BYPULS. Only the ConfigMap differs
           image: ordre-web-next:1.2.0
-          # Brug det lokalt byggede image (Docker Desktop)
+          # Use the locally built image (Docker Desktop)
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
-          # Henter BRAND fra ConfigMap ovenfor
+          # Load BRAND from the ConfigMap above
           envFrom:
             - configMapRef: { name: nordposten-config }
           env:
-            # Henter databasens adresse fra Secret, så adgangskoden ikke står i denne fil
+            # Load the database address from the Secret, so the password is not in this file
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef: { name: postgres-secret, key: DATABASE_URL }
-          # Mindste og største forbrug, så én pod ikke kan æde hele clusteren
+          # Minimum and maximum usage, so one pod cannot consume the whole cluster
           resources:
             requests: { cpu: 50m, memory: 128Mi }
             limits: { cpu: 500m, memory: 256Mi }
-          # Klar til trafik? Først når /api/health svarer
+          # Ready for traffic? Only when /api/health answers
           readinessProbe:
             httpGet: { path: /api/health, port: 3000 }
             initialDelaySeconds: 3
             periodSeconds: 5
-          # Lever den stadig? Hvis ikke, genstarter Kubernetes poden
+          # Still alive? If not, Kubernetes restarts the pod
           livenessProbe:
             httpGet: { path: /api/health, port: 3000 }
             initialDelaySeconds: 10
             periodSeconds: 10
-          # Sikkerhed: ikke root og ingen ekstra rettigheder
+          # Security: not root and no extra privileges
           securityContext:
             runAsNonRoot: true
             allowPrivilegeEscalation: false
 ---
-# Service: én fast adresse foran de 2 pods
+# Service: one fixed address in front of the 2 pods
 apiVersion: v1
 kind: Service
 metadata:
   name: nordposten
   namespace: ordre-web
 spec:
-  # NodePort: åbn http://localhost:30001 i browseren
+  # NodePort: open http://localhost:30001 in the browser
   type: NodePort
   selector: { app: nordposten }
   ports:

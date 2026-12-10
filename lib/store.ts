@@ -1,45 +1,45 @@
-// Postgres-klienten. Pool genbruger forbindelser, så hver forespørgsel ikke skal logge ind forfra
+// Postgres client. A Pool reuses connections so each request does not have to log in again
 import { Pool } from "pg";
 
-// En ordre, som den gemmes
+// An order as it is stored
 export type Order = {
-  // Unikt ordrenummer
+  // Unique order number
   id: string;
-  // Hvilket brand ordren er købt under
+  // Brand the order was placed under
   brand: string;
-  // Hvilket abonnement der er købt
+  // Subscription plan that was bought
   planId: string;
-  // Kundens e-mail
+  // Customer e-mail
   email: string;
-  // Resultatet af betalingen
+  // Result of the payment
   status: "BETALT" | "AFVIST";
-  // Hvornår ordren blev oprettet
+  // When the order was created
   createdAt: string;
 };
 
-// Adressen til databasen kommer fra Docker Compose eller Kubernetes
+// Database address, set by Docker Compose or Kubernetes
 const databaseUrl = process.env.DATABASE_URL;
 
-// Forbindelsen til Postgres. Mangler DATABASE_URL, bruges hukommelsen (praktisk til npm run dev)
+// Connection to Postgres. Without DATABASE_URL, orders are kept in memory (handy for npm run dev)
 const pool = databaseUrl ? new Pool({ connectionString: databaseUrl }) : null;
 
-// Afbrydes en ledig forbindelse (fx ved genstart af databasen), logges det i stedet for at appen går ned
+// If an idle connection is dropped (e.g. the database restarts), log it instead of crashing the app
 if (pool) {
-  pool.on("error", (error) => console.error("Databaseforbindelse afbrudt", error.message));
+  pool.on("error", (error) => console.error("Database connection lost", error.message));
 }
 
-// Reserve-lager i hukommelsen, kun når der ingen database er
+// In-memory fallback, only used when there is no database
 const memory: Order[] = [];
 
-// Husker, om tabellen allerede er oprettet, så det kun sker én gang pr. pod
+// Remembers whether the table has been created, so it only happens once per pod
 let tableReady = false;
 
-// Opretter tabellen, hvis den ikke findes. Sikkert at køre mange gange
+// Create the table if it does not exist. Safe to run many times
 async function ensureTable(db: Pool) {
-  // Springer over, hvis det allerede er gjort
+  // Skip if it has already been done
   if (tableReady) return;
-  // Laver tabellen og et indeks til hurtig søgning på Min side.
-  // Låsen (advisory lock) sikrer, at to pods ikke opretter tabellen samtidig og får en fejl
+  // Create the table and an index for fast lookups on "Min side".
+  // The advisory lock makes sure two pods starting at the same time do not collide
   await db.query(`
     BEGIN;
     SELECT pg_advisory_xact_lock(4242);
@@ -54,40 +54,40 @@ async function ensureTable(db: Pool) {
     CREATE INDEX IF NOT EXISTS orders_email_brand_idx ON orders (email, brand);
     COMMIT;
   `);
-  // Husker, at tabellen findes
+  // Remember that the table exists
   tableReady = true;
 }
 
-// Gemmer en ny ordre
+// Save a new order
 export async function saveOrder(order: Order) {
-  // Uden database: læg ordren forrest i hukommelsen
+  // No database: put the order first in memory
   if (!pool) {
     memory.unshift(order);
     return;
   }
-  // Sikrer, at tabellen findes
+  // Make sure the table exists
   await ensureTable(pool);
-  // Indsætter ordren. $1, $2 ... beskytter mod SQL-injection
+  // Insert the order. $1, $2 ... protect against SQL injection
   await pool.query(
     "INSERT INTO orders (id, brand, plan_id, email, status, created_at) VALUES ($1, $2, $3, $4, $5, $6)",
     [order.id, order.brand, order.planId, order.email, order.status, order.createdAt]
   );
 }
 
-// Henter alle ordrer for én e-mail under ét brand, nyeste først
+// Get all orders for one e-mail under one brand, newest first
 export async function findOrders(email: string, brand: string): Promise<Order[]> {
-  // Uden database: filtrér listen i hukommelsen
+  // No database: filter the in-memory list
   if (!pool) {
     return memory.filter((o) => o.email === email && o.brand === brand);
   }
-  // Sikrer, at tabellen findes
+  // Make sure the table exists
   await ensureTable(pool);
-  // Henter ordrerne og omdøber kolonnerne, så de passer til frontend
+  // Fetch the orders and rename the columns to match the frontend
   const result = await pool.query(
     `SELECT id, brand, plan_id AS "planId", email, status, created_at AS "createdAt"
        FROM orders WHERE email = $1 AND brand = $2 ORDER BY created_at DESC`,
     [email, brand]
   );
-  // Returnerer rækkerne
+  // Return the rows
   return result.rows;
 }

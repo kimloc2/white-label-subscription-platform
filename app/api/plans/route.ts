@@ -1,8 +1,8 @@
-// Henter listen over abonnementer
+// The list of subscription plans
 import { plans } from "@/lib/brands";
 
-// GET /api/plans: returnerer alle abonnementer som JSON
+// GET /api/plans: returns all plans as JSON
 export function GET() {
-  // Sender abonnementerne til frontend
+  // Send the plans to the frontend
   return Response.json(plans);
 }

@@ -1,72 +1,72 @@
-// Kører i browseren, fordi siden har knapper og formularer
+// Runs in the browser because the page has buttons and forms
 "use client";
 
-// React-funktioner til tilstand og indlæsning
+// React hooks for state and loading
 import { useEffect, useState } from "react";
-// Link til "Min side"
+// Link to "Min side" (My page)
 import Link from "next/link";
-// Det aktive brand
+// The active brand
 import { useBrand } from "@/components/BrandProvider";
 
-// Et abonnement, som API'et sender
+// A subscription plan as returned by the API
 type Plan = { id: string; name: string; price: number; features: string[] };
-// Svar fra API'et, når en ordre er oprettet
+// API response when an order has been created
 type OrderResult = { id: string; status: "BETALT" | "AFVIST"; email: string; mailSent: boolean };
 
-// Købsflowet: vælg abonnement → skriv e-mail og betal → kvittering
+// Purchase flow: choose plan → enter e-mail and pay → receipt
 export default function BuyPage() {
-  // Det aktive brand
+  // The active brand
   const { brand } = useBrand();
-  // Abonnementerne fra API'et
+  // Plans loaded from the API
   const [plans, setPlans] = useState<Plan[]>([]);
-  // Det abonnement, brugeren har valgt
+  // The plan the user has selected
   const [selected, setSelected] = useState<string | null>(null);
-  // Brugerens e-mail
+  // The user's e-mail
   const [email, setEmail] = useState("");
-  // Sand, mens betalingen er i gang
+  // True while the payment is in progress
   const [busy, setBusy] = useState(false);
-  // Fejlbesked til brugeren
+  // Error message shown to the user
   const [error, setError] = useState("");
-  // Resultatet af betalingen
+  // Result of the payment
   const [result, setResult] = useState<OrderResult | null>(null);
 
-  // Henter abonnementerne fra REST API'et, når siden åbnes
+  // Load the plans from the REST API when the page opens
   useEffect(() => {
-    // Kalder GET /api/plans og gemmer svaret
+    // Call GET /api/plans and store the response
     fetch("/api/plans").then((r) => r.json()).then(setPlans);
   }, []);
 
-  // Sender ordren til POST /api/orders
+  // Send the order to POST /api/orders
   async function pay() {
-    // Viser "Behandler..." og nulstiller gammel fejl
+    // Show "Behandler..." (processing) and clear any old error
     setBusy(true);
     setError("");
-    // Sender ordren som JSON
+    // Send the order as JSON
     const response = await fetch("/api/orders", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ planId: selected, email: email, brand: brand.id }),
     });
-    // Læser svaret
+    // Read the response
     const data = await response.json();
-    // Færdig med at vente
+    // Done waiting
     setBusy(false);
-    // 400 (forkert input) eller 503 (database nede): vis fejlen og bliv på siden
+    // 400 (invalid input) or 503 (database down): show the error and stay on the page
     if (data.error) {
       setError(data.error);
       return;
     }
-    // 201 (betalt) eller 402 (afvist): vis resultatet
+    // 201 (paid) or 402 (declined): show the result
     setResult(data);
   }
 
-  // Trin 3: betaling lykkedes
+  // Step 3: payment succeeded
   if (result && result.status === "BETALT") {
     return (
       <section className="mx-auto max-w-lg rounded-2xl bg-white p-8 text-center shadow">
         <h1 className="text-3xl font-bold text-brand">Tak for dit køb!</h1>
         <p className="mt-3">Velkommen til {brand.name}. Ordrenummer: <b>{result.id}</b></p>
-        {/* Fortæller ærligt, om kvitteringen blev sendt */}
+        {/* Tells the user honestly whether the receipt was sent */}
         <p className="mt-2 text-sm text-neutral-600">
           {result.mailSent
             ? "Kvitteringen er sendt til " + result.email
@@ -77,7 +77,7 @@ export default function BuyPage() {
     );
   }
 
-  // Trin 3: betaling afvist. Brugeren mister intet og kan prøve igen med det samme
+  // Step 3: payment declined. The user loses nothing and can retry right away
   if (result && result.status === "AFVIST") {
     return (
       <section className="mx-auto max-w-lg rounded-2xl border-2 border-red-500 bg-white p-8 text-center shadow">
@@ -88,13 +88,13 @@ export default function BuyPage() {
     );
   }
 
-  // Trin 1 og 2: vælg abonnement og betal
+  // Steps 1 and 2: choose a plan and pay
   return (
     <section>
       <h1 className="text-4xl font-bold text-brand">Vælg dit abonnement</h1>
       <p className="mt-2 text-neutral-600">Ingen binding. Opsig når som helst på Min side.</p>
 
-      {/* Ét kort pr. abonnement */}
+      {/* One card per plan */}
       <div className="mt-8 grid gap-6 md:grid-cols-3">
         {plans.map((plan) => (
           <button
@@ -111,7 +111,7 @@ export default function BuyPage() {
         ))}
       </div>
 
-      {/* Betaling vises først, når et abonnement er valgt */}
+      {/* The payment form only appears once a plan is selected */}
       {selected && (
         <div className="mt-8 flex flex-col gap-3 rounded-2xl bg-white p-6 shadow md:flex-row">
           <input
@@ -126,7 +126,7 @@ export default function BuyPage() {
           </button>
         </div>
       )}
-      {/* Fejlbesked ved forkert input */}
+      {/* Error message for invalid input or server errors */}
       {error && <p className="mt-3 text-red-600">{error}</p>}
     </section>
   );

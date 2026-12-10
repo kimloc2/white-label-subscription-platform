@@ -1,13 +1,13 @@
-// Henter typen for Next.js-konfigurationen
+// Type for the Next.js configuration
 import type { NextConfig } from "next";
 
-// Konfigurationen for hele appen
+// Configuration for the whole app
 const nextConfig: NextConfig = {
-  // "standalone" laver en lille, selvstændig server-mappe, så Docker-imaget bliver småt
+  // "standalone" produces a small, self-contained server folder, which keeps the Docker image small
   output: "standalone",
-  // Postgres-klienten skal køre som almindelig Node-pakke og ikke pakkes sammen af Next.js
+  // The Postgres client must run as a regular Node package and not be bundled by Next.js
   serverExternalPackages: ["pg"],
 };
 
-// Gør konfigurationen synlig for Next.js
+// Expose the configuration to Next.js
 export default nextConfig;

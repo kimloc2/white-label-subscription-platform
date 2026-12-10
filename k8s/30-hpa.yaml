@@ -1,5 +1,5 @@
-# VALGFRI: autoskalering. Kræver metrics-server (er ikke slået til i Docker Desktop som standard)
-# Skalerer Nordposten fra 2 til 5 pods, når CPU passerer 70 %
+# OPTIONAL: autoscaling. Requires metrics-server (not enabled in Docker Desktop by default)
+# Scales Nordposten from 2 to 5 pods when CPU passes 70 %
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
@@ -15,7 +15,7 @@ spec:
         name: cpu
         target: { type: Utilization, averageUtilization: 70 }
 ---
-# Samme regel for BYPULS
+# Same rule for BYPULS
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
