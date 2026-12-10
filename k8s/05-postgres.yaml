@@ -1,0 +1,77 @@
+# Secret: adgangsoplysninger til databasen, holdt uden for koden og imaget
+apiVersion: v1
+kind: Secret
+metadata:
+  name: postgres-secret
+  namespace: ordre-web
+type: Opaque
+stringData:
+  # Brugernavn og adgangskode (kun til demo)
+  POSTGRES_USER: ordre
+  POSTGRES_PASSWORD: ordre123
+  POSTGRES_DB: ordre
+  # Den fulde adresse, som appen bruger. "postgres" er navnet på Service nedenfor
+  DATABASE_URL: postgres://ordre:ordre123@postgres:5432/ordre
+---
+# StatefulSet: til programmer med data. Poden beholder sit navn og sin disk ved genstart
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: ordre-web
+spec:
+  serviceName: postgres
+  # Én database-pod er nok til demoen
+  replicas: 1
+  selector:
+    matchLabels: { app: postgres }
+  template:
+    metadata:
+      labels: { app: postgres }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - containerPort: 5432
+          # Henter brugernavn, adgangskode og databasenavn fra Secret
+          envFrom:
+            - secretRef: { name: postgres-secret }
+          env:
+            # Postgres skal have en undermappe på disken
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          # Klar, når Postgres svarer på forbindelser
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "ordre", "-d", "ordre"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: 500m, memory: 512Mi }
+          # Disken monteres her
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  # Kubernetes laver automatisk en disk (1 GB) til poden, som overlever genstart
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
+---
+# Service: fast navn "postgres", som appen bruger til at finde databasen
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: ordre-web
+spec:
+  selector: { app: postgres }
+  ports:
+    - port: 5432
+      targetPort: 5432

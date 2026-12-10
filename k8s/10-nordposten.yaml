@@ -1,0 +1,82 @@
+# ConfigMap: konfiguration uden for koden. Her vælges brandet
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nordposten-config
+  namespace: ordre-web
+data:
+  # Appen læser BRAND og viser Nordposten-designet
+  BRAND: nordposten
+  # Kvitteringsmails sendes til Mailpit inde i clusteren
+  SMTP_HOST: mailpit
+  SMTP_PORT: "1025"
+---
+# Deployment: sørger for, at der altid kører 2 kopier (pods) af appen
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nordposten
+  namespace: ordre-web
+  labels: { app: nordposten }
+spec:
+  # 2 pods: hvis én dør, svarer den anden stadig. Ordrerne ligger i Postgres, så begge ser de samme
+  replicas: 2
+  selector:
+    matchLabels: { app: nordposten }
+  # Opdatering uden nedetid: start en ny pod, før en gammel stoppes
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  template:
+    metadata:
+      labels: { app: nordposten }
+    spec:
+      containers:
+        - name: web
+          # Samme image som BYPULS. Kun ConfigMap er forskellig
+          image: ordre-web-next:1.2.0
+          # Brug det lokalt byggede image (Docker Desktop)
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3000
+          # Henter BRAND fra ConfigMap ovenfor
+          envFrom:
+            - configMapRef: { name: nordposten-config }
+          env:
+            # Henter databasens adresse fra Secret, så adgangskoden ikke står i denne fil
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef: { name: postgres-secret, key: DATABASE_URL }
+          # Mindste og største forbrug, så én pod ikke kan æde hele clusteren
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          # Klar til trafik? Først når /api/health svarer
+          readinessProbe:
+            httpGet: { path: /api/health, port: 3000 }
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          # Lever den stadig? Hvis ikke, genstarter Kubernetes poden
+          livenessProbe:
+            httpGet: { path: /api/health, port: 3000 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          # Sikkerhed: ikke root og ingen ekstra rettigheder
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+---
+# Service: én fast adresse foran de 2 pods
+apiVersion: v1
+kind: Service
+metadata:
+  name: nordposten
+  namespace: ordre-web
+spec:
+  # NodePort: åbn http://localhost:30001 i browseren
+  type: NodePort
+  selector: { app: nordposten }
+  ports:
+    - port: 80
+      targetPort: 3000
+      nodePort: 30001

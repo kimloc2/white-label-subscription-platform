@@ -1,0 +1,14 @@
+/* Henter hele Tailwind CSS */
+@import "tailwindcss";
+
+/* White-label: Tailwind-farverne peger på CSS-variabler, som hvert brand selv sætter */
+@theme inline {
+  /* Brandets hovedfarve, bruges som bg-brand og text-brand */
+  --color-brand: var(--brand-primary);
+  /* Brandets accentfarve, bruges til knapper og fremhævninger */
+  --color-accent: var(--brand-accent);
+  /* Brandets baggrundsfarve */
+  --color-page: var(--brand-bg);
+  /* Brandets skrifttype, bruges som font-brand */
+  --font-brand: var(--brand-font);
+}

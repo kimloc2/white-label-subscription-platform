@@ -1,0 +1,71 @@
+# ConfigMap: her vælges BYPULS-brandet. Det er den ENESTE forskel fra Nordposten
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bypuls-config
+  namespace: ordre-web
+data:
+  BRAND: bypuls
+  # Kvitteringsmails sendes til Mailpit inde i clusteren
+  SMTP_HOST: mailpit
+  SMTP_PORT: "1025"
+---
+# Deployment: 2 kopier af samme image, men med BYPULS-konfiguration
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bypuls
+  namespace: ordre-web
+  labels: { app: bypuls }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: bypuls }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  template:
+    metadata:
+      labels: { app: bypuls }
+    spec:
+      containers:
+        - name: web
+          image: ordre-web-next:1.2.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3000
+          envFrom:
+            - configMapRef: { name: bypuls-config }
+          env:
+            # Samme database som Nordposten. Ordrerne adskilles med kolonnen "brand"
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef: { name: postgres-secret, key: DATABASE_URL }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          readinessProbe:
+            httpGet: { path: /api/health, port: 3000 }
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /api/health, port: 3000 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+---
+# Service: åbn http://localhost:30002 i browseren
+apiVersion: v1
+kind: Service
+metadata:
+  name: bypuls
+  namespace: ordre-web
+spec:
+  type: NodePort
+  selector: { app: bypuls }
+  ports:
+    - port: 80
+      targetPort: 3000
+      nodePort: 30002

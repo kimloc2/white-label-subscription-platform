@@ -1,0 +1,82 @@
+# To brands fra SAMME image + Postgres + Mailpit (test-indbakke)
+# Mail-indstillinger kan overskrives i en .env-fil (se .env.example). Uden .env bruges Mailpit
+services:
+  # Databasen
+  db:
+    # Officielt, lille Postgres-image
+    image: postgres:16-alpine
+    environment:
+      # Brugernavn, adgangskode og databasenavn (kun til demo, brug en hemmelighed i produktion)
+      POSTGRES_USER: ordre
+      POSTGRES_PASSWORD: ordre123
+      POSTGRES_DB: ordre
+    volumes:
+      # Gemmer data i et Docker-volume, så ordrer overlever genstart
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      # Åbner databasen på din pc, så du kan kigge med pgAdmin eller DBeaver
+      - "5432:5432"
+    # Docker tjekker hvert 5. sekund, om databasen er klar
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ordre -d ordre"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # Mailpit: fanger alle mails, så du kan se dem på http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      # Webside med indbakken
+      - "8025:8025"
+    restart: unless-stopped
+
+  # Nordposten på http://localhost:3001
+  nordposten:
+    # Bygger imaget fra Dockerfile i denne mappe
+    build: .
+    image: ordre-web-next:1.2.0
+    environment:
+      # Vælger brandet
+      BRAND: nordposten
+      # Adressen til databasen. "db" er navnet på databasetjenesten ovenfor
+      DATABASE_URL: postgres://ordre:ordre123@db:5432/ordre
+      # Mailserver. Standard er Mailpit. Værdierne fra .env vinder, hvis filen findes
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-kundeservice@demo.local}
+    ports:
+      # Port på din pc : port i containeren
+      - "3001:3000"
+    # Starter først, når databasen svarer
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # BYPULS på http://localhost:3002
+  bypuls:
+    # Samme Dockerfile og samme image-navn. Docker genbruger cachen, så det går hurtigt
+    build: .
+    image: ordre-web-next:1.2.0
+    environment:
+      BRAND: bypuls
+      DATABASE_URL: postgres://ordre:ordre123@db:5432/ordre
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-kundeservice@demo.local}
+    ports:
+      - "3002:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+# Navngivet volume til databasens filer
+volumes:
+  pgdata:
